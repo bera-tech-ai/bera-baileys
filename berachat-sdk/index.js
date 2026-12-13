@@ -42,7 +42,7 @@ class BeraChatBot extends EventEmitter {
   async api(method, pathName, body) {
     const res = await fetch(this.serverUrl + pathName, {
       method,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}`, 'Accept-Encoding': 'identity' }, // proxy mangles gzip
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
