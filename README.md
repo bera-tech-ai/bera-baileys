@@ -484,3 +484,22 @@ More generally, using any unofficial WhatsApp API (including this one) carries a
 ## License
 
 MIT
+
+
+## BeraChat bots (SDK + Baileys-compat)
+
+This repo also carries the **BeraChat Bot SDK** (`@beratech/berachat-sdk`, in [`berachat-sdk/`](berachat-sdk/)) and **`@beratech/baileys-compat`** (in [`baileys-compat/`](baileys-compat/)) — run a Baileys-style bot on **BeraChat** with a bot token instead of QR pairing: same `makeWASocket`, `messages.upsert`, `sendMessage`, group management. One import swap.
+
+Create a bot in BeraChat → Settings → Bots, copy the token, then:
+
+```js
+const { default: makeWASocket } = require('@beratech/baileys-compat');
+const sock = makeWASocket({ auth: { token: process.env.BERACHAT_BOT_TOKEN } });
+sock.ev.on('messages.upsert', async ({ messages }) => {
+  const m = messages[0];
+  if (m.message?.conversation === '.ping')
+    await sock.sendMessage(m.key.remoteJid, { text: 'pong' });
+});
+```
+
+Full guide, Bot API reference and migration notes: [BERACHAT.md](BERACHAT.md).
