@@ -27,7 +27,7 @@ class BeraChatError extends Error {
 }
 
 class BeraChatBot extends EventEmitter {
-  constructor({ token, serverUrl = process.env.BERACHAT_SERVER_URL || DEFAULT_SERVER, reconnect = true } = {}) {
+  constructor({ token, serverUrl = process.env.BERACHAT_SERVER_URL || DEFAULT_SERVER, reconnect = true, pollFallbackMs = 3000 } = {}) {
     super();
     if (!token) throw new Error('BeraChatBot: token is required (bcb_...)');
     this.token = token;
@@ -37,6 +37,11 @@ class BeraChatBot extends EventEmitter {
     this.ws = null;
     this._closed = false;
     this._reconnectDelay = 1000;
+    this.pollFallbackMs = pollFallbackMs;
+    this._pollTimer = null;
+    this._seenIds = new Set();
+    this._since = new Date().toISOString();
+    this._wsOpen = false;
   }
 
   async api(method, pathName, body) {
@@ -55,7 +60,34 @@ class BeraChatBot extends EventEmitter {
     const { bot } = await this.api('GET', '/api/bot/me');
     this.me = bot;
     this._openSocket();
+    // If the socket cannot open (some proxies drop WS upgrades), poll
+    // /api/bot/updates instead so the bot still receives messages.
+    if (this.pollFallbackMs > 0) {
+      setTimeout(() => { if (!this._wsOpen && !this._closed) this._startPolling(); }, 5000).unref?.();
+    }
     return bot;
+  }
+
+  _startPolling() {
+    if (this._pollTimer) return;
+    this.emit('polling', { intervalMs: this.pollFallbackMs });
+    if (!this._readyEmitted) { this._readyEmitted = true; this.emit('ready', this.me); }
+    const tick = async () => {
+      if (this._closed) return;
+      try {
+        const data = await this.api('GET', `/api/bot/updates?since=${encodeURIComponent(this._since)}`);
+        for (const m of data.messages || []) {
+          if (this._seenIds.has(m.id)) continue;
+          this._seenIds.add(m.id);
+          if (this._seenIds.size > 2000) this._seenIds = new Set([...this._seenIds].slice(-1000));
+          this._dispatch({ type: 'message:new', chatId: m.chatId, message: m });
+        }
+        if (data.nextSince) this._since = data.nextSince;
+      } catch (err) { if (this.listenerCount('error')) this.emit('error', err); }
+    };
+    tick();
+    this._pollTimer = setInterval(tick, this.pollFallbackMs);
+    this._pollTimer.unref?.();
   }
 
   _openSocket() {
@@ -63,8 +95,9 @@ class BeraChatBot extends EventEmitter {
     const ws = new WebSocket(wsUrl);
     this.ws = ws;
     ws.addEventListener('open', () => {
+      this._wsOpen = true;
       this._reconnectDelay = 1000;
-      this.emit('ready', this.me);
+      if (!this._readyEmitted) { this._readyEmitted = true; this.emit('ready', this.me); }
     });
     ws.addEventListener('message', (ev) => {
       let data;
@@ -78,13 +111,15 @@ class BeraChatBot extends EventEmitter {
         this._reconnectDelay = Math.min(this._reconnectDelay * 2, 30000);
       }
     });
-    ws.addEventListener('error', (err) => this.emit('error', err));
+    ws.addEventListener('error', (err) => { if (this.listenerCount('error')) this.emit('error', err); });
   }
 
   _dispatch(data) {
     switch (data.type) {
       case 'message:new': {
         const m = data.message || {};
+        if (m.id && this._seenIds.has(m.id)) break;
+        if (m.id) this._seenIds.add(m.id);
         if (this.me && m.senderId === this.me.id) { this.emit('message:sent', m); break; }
         this.emit('message', { ...m, chatId: data.chatId || m.chatId });
         break;
@@ -104,6 +139,7 @@ class BeraChatBot extends EventEmitter {
 
   close() {
     this._closed = true;
+    if (this._pollTimer) clearInterval(this._pollTimer);
     if (this.ws) try { this.ws.close(); } catch { /* already closed */ }
   }
 
