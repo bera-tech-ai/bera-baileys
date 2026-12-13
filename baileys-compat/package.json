@@ -1,0 +1,11 @@
+{
+  "name": "@beratech/baileys-compat",
+  "version": "1.0.0",
+  "description": "Run a Baileys bot on BeraChat — same makeWASocket API, bot token instead of QR pairing",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "dependencies": { "@beratech/berachat-sdk": "^1.0.0" },
+  "keywords": ["berachat", "baileys", "bot", "bera-tech"]
+}
