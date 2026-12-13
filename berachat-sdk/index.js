@@ -77,8 +77,7 @@ class BeraChatBot extends EventEmitter {
       try {
         const data = await this.api('GET', `/api/bot/updates?since=${encodeURIComponent(this._since)}`);
         for (const m of data.messages || []) {
-          if (this._seenIds.has(m.id)) continue;
-          this._seenIds.add(m.id);
+          if (this._seenIds.has(m.id)) continue; // _dispatch marks seen
           if (this._seenIds.size > 2000) this._seenIds = new Set([...this._seenIds].slice(-1000));
           this._dispatch({ type: 'message:new', chatId: m.chatId, message: m });
         }
