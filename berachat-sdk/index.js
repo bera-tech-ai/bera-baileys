@@ -60,10 +60,10 @@ class BeraChatBot extends EventEmitter {
     const { bot } = await this.api('GET', '/api/bot/me');
     this.me = bot;
     this._openSocket();
-    // If the socket cannot open (some proxies drop WS upgrades), poll
-    // /api/bot/updates instead so the bot still receives messages.
+    // Poll /api/bot/updates as a backup: some proxies accept the WS
+    // upgrade but drop frames. Message-id dedupe prevents doubles.
     if (this.pollFallbackMs > 0) {
-      setTimeout(() => { if (!this._wsOpen && !this._closed) this._startPolling(); }, 5000).unref?.();
+      setTimeout(() => { if (!this._closed) this._startPolling(); }, 1000).unref?.();
     }
     return bot;
   }
