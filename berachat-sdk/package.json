@@ -1,0 +1,10 @@
+{
+  "name": "@beratech/berachat-sdk",
+  "version": "1.0.0",
+  "description": "Official BeraChat Bot SDK — build bots for BeraChat with a token, no QR pairing",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "keywords": ["berachat", "bot", "sdk", "bera-tech"]
+}
